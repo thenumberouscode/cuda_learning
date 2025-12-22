@@ -1,6 +1,7 @@
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
 #include <stdint.h>
+#include "utils.h"
 
 static __device__ __forceinline__ void cp_async_16(unsigned int dst, const void* src){
     asm volatile("cp.async.cg.shared.global [%0], [%1], 16;" :: "r"(dst), "l"(src));
@@ -148,18 +149,6 @@ extern "C" void solve(const half* A, const half* B, half* C, int M, int N, int K
         } \
     } while(0)
 
-// 生成随机半精度数据
-void generate_random_half(half* data, int size, float scale = 1.0f) {
-    float* temp = new float[size];
-    for (int i = 0; i < size; i++) {
-        temp[i] = scale * (2.0f * rand() / RAND_MAX - 1.0f); // [-scale, scale]
-    }
-    // 转换为half
-    for (int i = 0; i < size; i++) {
-        data[i] = __float2half(temp[i]);
-    }
-    delete[] temp;
-}
 
 // 验证结果（使用CPU验证一个样本）
 bool verify_result(const half* A, const half* B, const half* C_gpu, const half* C_initial,
