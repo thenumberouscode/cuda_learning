@@ -15,7 +15,7 @@ inline size_t div_ceil(size_t a, size_t b) {
     return (a + b - 1) / b;
 }
 
-// 你的原始kernel（只加边界检查）
+
 __global__ void wmmaNaiveKernel(const half *A, const half *B, half *C, 
                                 size_t M, size_t N, size_t K) {
     size_t K_tiles = (K + WMMA_K - 1) / WMMA_K;
@@ -29,7 +29,7 @@ __global__ void wmmaNaiveKernel(const half *A, const half *B, half *C,
 
     for (size_t i = 0; i < K_tiles; ++i) {
         wmma::fragment<wmma::matrix_a, WMMA_M, WMMA_N, WMMA_K, half, wmma::row_major> A_frag;
-        wmma::fragment<wmma::matrix_b, WMMA_M, WMMA_N, WMMA_K, half, wmma::col_major> B_frag;
+        wmma::fragment<wmma::matrix_b, WMMA_M, WMMA_N, WMMA_K, half, wmma::row_major> B_frag;
 
         size_t A_offset = warp_row * K + i * WMMA_K;
         size_t B_offset = i * WMMA_K * N + warp_col;
@@ -89,21 +89,12 @@ int main() {
     
     // CPU计算
     cpu_gemm_simple(h_A, h_B, h_C_cpu, M, N, K);
-    
-    // 简单验证（只检查第一个元素）
-    float gpu_val = __half2float(h_C_gpu[0]);
-    float cpu_val = __half2float(h_C_cpu[0]);
-    
-    std::cout << "GPU结果: " << gpu_val << std::endl;
-    std::cout << "CPU结果: " << cpu_val << std::endl;
-    std::cout << "差值: " << fabs(gpu_val - cpu_val) << std::endl;
-    
-    // 预期结果：32×1×1 = 32
-    if (fabs(gpu_val - 32.0f) < 0.1f) {
-        std::cout << "✓ Kernel工作正常" << std::endl;
-    } else {
-        std::cout << "✗ Kernel计算结果错误" << std::endl;
-    }
+
+    bool verified = allclose_half(h_C_gpu, h_C_cpu, M * N);
+    if (verified)
+        std::cout << "cpu and gpu result matched" << std::endl;
+    else
+        std::cout << "cpu and gpu result did not match" << std::endl;
     
     // 清理
     delete[] h_A;
